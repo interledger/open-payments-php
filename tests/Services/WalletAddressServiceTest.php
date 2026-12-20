@@ -55,7 +55,13 @@ class WalletAddressServiceTest extends TestCase
 
     public function test_get_keys_returns_json_web_key_set(): void
     {
-        $keysData = ['keys' => [['kty' => 'RSA', 'alg' => 'aalg', 'kid' => 'key1']]];
+        $keysData = ['keys' => [[
+            'kid' => 'key1',
+            'alg' => 'EdDSA',
+            'kty' => 'OKP',
+            'crv' => 'Ed25519',
+            'x' => '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+        ]]];
         $this->apiClient
             ->expects($this->once())
             ->method('request')
@@ -64,6 +70,29 @@ class WalletAddressServiceTest extends TestCase
 
         $result = $this->service->getKeys(['url' => 'https://ilp.interledger-test.dev/wallet']);
         $this->assertInstanceOf(JsonWebKeySet::class, $result);
+        $this->assertCount(1, $result->keys);
+    }
+
+    public function test_get_keys_skips_unsupported_key_types(): void
+    {
+        $keysData = ['keys' => [
+            [
+                'kid' => 'key1',
+                'alg' => 'EdDSA',
+                'kty' => 'OKP',
+                'crv' => 'Ed25519',
+                'x' => '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+            ],
+            ['kid' => 'rsa-key', 'alg' => 'RS256', 'kty' => 'RSA', 'n' => 'abc', 'e' => 'AQAB'],
+        ]];
+        $this->apiClient
+            ->expects($this->once())
+            ->method('request')
+            ->willReturn($keysData);
+
+        $result = $this->service->getKeys(['url' => 'https://ilp.interledger-test.dev/wallet']);
+        $this->assertCount(1, $result->keys);
+        $this->assertSame('key1', $result->keys[0]->kid);
     }
 
     public function test_get_keys_throws_exception_if_url_missing(): void
