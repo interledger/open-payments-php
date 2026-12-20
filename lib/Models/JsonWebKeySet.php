@@ -10,7 +10,25 @@ class JsonWebKeySet
 
     public function __construct(array $data)
     {
-        $this->keys = array_map(fn ($key) => new JsonWebKey($key), $data['keys'] ?? []);
+        $keys = [];
+        foreach ($data['keys'] ?? [] as $key) {
+            if (! is_array($key) || self::isSupportedKey($key)) {
+                $keys[] = new JsonWebKey($key);
+            }
+        }
+        $this->keys = $keys;
+    }
+
+    private static function isSupportedKey(array $key): bool
+    {
+        $expected = ['alg' => 'EdDSA', 'kty' => 'OKP', 'crv' => 'Ed25519'];
+        foreach ($expected as $field => $value) {
+            if (isset($key[$field]) && is_string($key[$field]) && $key[$field] !== $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function toArray(): array
