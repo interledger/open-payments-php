@@ -10,11 +10,26 @@ class JsonWebKeySet
 
     public function __construct(array $data)
     {
+        if (! isset($data['keys']) || ! is_array($data['keys'])) {
+            throw new \InvalidArgumentException('JWKS keys must be an array');
+        }
+
         $keys = [];
-        foreach ($data['keys'] ?? [] as $key) {
-            if (! is_array($key) || self::isSupportedKey($key)) {
-                $keys[] = new JsonWebKey($key);
+        foreach ($data['keys'] as $key) {
+            if (! is_array($key)) {
+                throw new \InvalidArgumentException('Each JWKS key must be an object');
             }
+            // A missing kid or alg is still an error, including on a key this reader would skip.
+            if (! isset($key['kid'])) {
+                throw new \InvalidArgumentException('Missing required field: kid');
+            }
+            if (! isset($key['alg'])) {
+                throw new \InvalidArgumentException('Missing required field: alg');
+            }
+            if (! self::isSupportedKey($key)) {
+                continue;
+            }
+            $keys[] = new JsonWebKey($key);
         }
         $this->keys = $keys;
     }
