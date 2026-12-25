@@ -95,6 +95,27 @@ class WalletAddressServiceTest extends TestCase
         $this->assertSame('key1', $result->keys[0]->kid);
     }
 
+    public function test_get_keys_still_rejects_a_malformed_ed25519_key(): void
+    {
+        $keysData = ['keys' => [
+            [
+                'kid' => 'key1',
+                'alg' => 'EdDSA',
+                'kty' => 'OKP',
+                'crv' => 'Ed25519',
+                'x' => '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+            ],
+            ['alg' => 'EdDSA', 'kty' => 'OKP', 'crv' => 'Ed25519', 'x' => 'abc'],
+        ]];
+        $this->apiClient
+            ->expects($this->once())
+            ->method('request')
+            ->willReturn($keysData);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service->getKeys(['url' => 'https://ilp.interledger-test.dev/wallet']);
+    }
+
     public function test_get_keys_throws_exception_if_url_missing(): void
     {
         $this->expectException(\InvalidArgumentException::class);
